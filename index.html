@@ -3017,5 +3017,1150 @@ window.__game={
   codexEntries,pauseItems,EKIND_CODENAME,itemFullName,loadAch,mkRng
 };
 </script>
+<script>
+'use strict';
+(function(){
+const XKEY='eldra_abyss_v1';
+let XCHARMS=[],XBOUNTIES=[],XLORE=[];
+const ROMAN=['','II','III','IV','V','VI','VII','VIII','IX','X'];
+
+const X={reg:{},total:0,scan:0,shake:1,dmgNums:[],loreview:null,charmSel:0,questSel:0};
+function XADD(cat,n){ X.reg[cat]=(X.reg[cat]||0)+(n||1); X.total+=(n||1); }
+(function buildCharms(){
+  const mats=['ELDER','RIFT','SHARDFALL','EMBER','TIDE','HOAR','BONE','STORM','VOID','PRISM','SPORE','ABYSSAL'];
+  const bases=['RING','AMULET','TALISMAN','IDOL','SIGIL','BEAD','KNOT','ICON','SEAL','CHOWDER','MEDALLION','RELIQUARY'];
+  const effects=[
+    {id:'atk',word:'OF MIGHT',fx:(t)=>({atk:1+Math.floor(t/3)})},
+    {id:'hp',word:'OF VIGOR',fx:(t)=>({hp:2+t})},
+    {id:'haste',word:'OF HASTE',fx:(t)=>({haste:1+Math.floor(t/4)})},
+    {id:'luck',word:'OF LUCK',fx:(t)=>({luck:t*0.03})},
+    {id:'coin',word:'OF GREED',fx:(t)=>({coin:t*0.1})},
+    {id:'xp',word:'OF WISDOM',fx:(t)=>({xp:t*0.08})},
+    {id:'regen',word:'OF MENDING',fx:(t)=>({regen:Math.max(120,600-t*45)})},
+    {id:'magnet',word:'OF PULL',fx:(t)=>({magnet:30+t*4})},
+    {id:'guard',word:'OF WARDING',fx:(t)=>({guard:0.05+t*0.02})},
+    {id:'atk',word:'OF FURY',fx:(t)=>({atk:Math.ceil(t/4)})}
+  ];
+  XCHARMS=[];
+  const rng=mkRng(777);
+  for(let i=0;i<240;i++){
+    const tier=1+Math.floor(i/24);
+    const mat=mats[(i+tier)%mats.length];
+    const base=bases[(i*7+tier)%bases.length];
+    const ef=effects[(i*3+Math.floor(rng()*2))%effects.length];
+    const c={id:'c'+i,name:mat+' '+base+' '+ROMAN[tier-1]+' '+ef.word,tier,eid:ef.id,fx:ef.fx(tier),realm:(i+tier)%10};
+    XCHARMS.push(c);
+    XADD('charms');
+  }
+})();
+function xhsl(h,s,l){
+  h=((h%360)+360)%360; s/=100; l/=100;
+  const c=(1-Math.abs(2*l-1))*s, hp=h/60, xx=c*(1-Math.abs(hp%2-1));
+  let r=0,g=0,b=0;
+  if(hp<1){r=c;g=xx;}else if(hp<2){r=xx;g=c;}else if(hp<3){g=c;b=xx;}
+  else if(hp<4){g=xx;b=c;}else if(hp<5){r=xx;b=c;}else{r=c;b=xx;}
+  const m=l-c/2;
+  const to=v=>('0'+Math.round((v+m)*255).toString(16)).slice(-2);
+  return '#'+to(r)+to(g)+to(b);
+}
+function xluma(hex){
+  const n=parseInt(hex.slice(1),16);
+  return (0.299*((n>>16)&255)+0.587*((n>>8)&255)+0.114*(n&255))/255;
+}
+function xdark(hex,f){
+  const n=parseInt(hex.slice(1),16);
+  const r=Math.max(0,Math.round(((n>>16)&255)*f)),g=Math.max(0,Math.round(((n>>8)&255)*f)),b=Math.max(0,Math.round((n&255)*f));
+  return '#'+('0'+r.toString(16)).slice(-2)+('0'+g.toString(16)).slice(-2)+('0'+b.toString(16)).slice(-2);
+}
+
+const REALMS=[
+ {name:'EMBER WASTES',hue:22,floor:'s',wall:'X',deco:'B',tint:'rgba(255,120,40,0.07)',dark:0.25,root:45,
+  pre:['CINDER','ASH','MAGMA','EMBER','BRIMSTONE','CHAR','SCORCH','PYRE','SOOT','FLARE','SLAG','BLAZE'],
+  lore:['The Ember Wastes were once the forge-heart of Eldra, where the First Shard was tempered in dragonfire.',
+        'When the Rift tore open, the forges never cooled. Now the slag itself walks, burning with old anger.',
+        'The Cinder Kings forged ten crowns to seal the Rift. Each crown melted into a guardian, and each guardian forgot its name.'],
+  plac:['the Slagfields','the Ashen Road','the Cindervault','the Forge of Kings','the Pyre Gate'],
+  bei:['the Cinder King','the Ash Choir','the Slagborn','the Flame Wardens'],
+  rel:['a crown of cooling iron','the First Hammer','dragon-tempered shard-glass']},
+ {name:'VERDANT MAW',hue:110,floor:'.',wall:'t',deco:'f',tint:'rgba(60,220,90,0.06)',dark:0,root:57,
+  pre:['THORN','BRIAR','MOSS','VINE','ROOT','SAP','PETAL','WILLOW','FERN','BLOOM','SPORE','IVY'],
+  lore:['The Verdant Maw grew overnight, swallowing the old orchards whole. The trees there remember every footstep.',
+        'Druids fed the forest shard-light to keep it alive. It grew too well, and now it feeds itself.',
+        'At the center of the Maw stands the Whitewillow, still waiting for the druids to come home.'],
+  plac:['the Whitewillow','the Swallowed Orchard','the Briar Maze','the Moss Throne','the Rootways'],
+  bei:['the Gardener','the Moss Choir','the Thornborn','the Green Warden'],
+  rel:['the Druid Cup','a seed of white light','the Orchard Bell']},
+ {name:'TIDEGRAVE SHALLOWS',hue:190,floor:'M',wall:'w',deco:'w',tint:'rgba(60,160,255,0.08)',dark:0.1,root:50,
+  pre:['TIDE','BRINE','FOAM','REEF','PEARL','STORM','KELP','DRIFT','SALT','WAKE','MAW','ABYSSAL'],
+  lore:['The Shallows drowned a whole coast in a single night, and the drowned never left.',
+        'Fishermen say the tide breathes: in for a hundred heartbeats, out for one.',
+        'Beneath the reef lies the Tidegrave, a bell that rings only when the Rift hunger rises.'],
+  plac:['the Drowned Coast','the Breathing Reef','the Tidegrave','the Salt Chapel','the Mawpool'],
+  bei:['the Tidefather','the Drowned Choir','the Reefborn','the Brine Warden'],
+  rel:['the Tidefather\u2019s anchor','a pearl of still water','the Drowned Bell']},
+ {name:'HOARFROST SPIRE',hue:205,floor:'G',wall:'i',deco:'i',tint:'rgba(150,220,255,0.09)',dark:0.05,root:52,
+  pre:['FROST','RIME','GLACIER','SNOW','WINTER','HAIL','CHILL','AURORA','PALE','SHIVER','ICE','STILL'],
+  lore:['The Spire froze mid-fall from the sky. It has been falling, slowly, for a thousand years.',
+        'The Frost Tyrant was only its gatekeeper. What sleeps above him wears the winter itself.',
+        'Aurora light pooled on the peaks until it learned to hunt.'],
+  plac:['the Falling Spire','the Aurora Fields','the Rimegate','the Still Lake','the Winter Crown'],
+  bei:['the Winter Crown','the Aurora Choir','the Rimeborn','the Still Warden'],
+  rel:['a crown of unmelting ice','the Aurora Lantern','the Spire\u2019s keystone']},
+ {name:'BONE HOLLOW',hue:40,floor:'C',wall:'X',deco:'T',tint:'rgba(200,180,120,0.06)',dark:0.42,root:41,
+  pre:['BONE','TOMB','DUST','FUNERAL','MARROW','SKULL','RIB','CRYPT','PALE','GRAVE','HOLLOW','DIRGE'],
+  lore:['The Hollow is where Eldra buried its dead kings, and the dead kings noticed.',
+        'Every coffin here is empty. The bones prefer to walk.',
+        'The Dirge Queen sings the names of the dead. The dead answer, in order.'],
+  plac:['the Empty Crypts','the Dirge Hall','the Marrow Deep','the King\u2019s Table','the Pale Stair'],
+  bei:['the Dirge Queen','the Bone Choir','the Marrown','the Crypt Warden'],
+  rel:['a king\u2019s unopened letter','the Dirge Bell','a crown of borrowed bones']},
+ {name:'STORM CROWN',hue:265,floor:'.',wall:'L',deco:',',tint:'rgba(170,120,255,0.07)',dark:0.12,root:46,
+  pre:['STORM','THUNDER','GALE','VOLT','CLOUD','TEMPEST','SPARK','SKY','STATIC','SQUALL','BOLT','ROUL'],
+  lore:['The Storm Crown is a mountain that refuses to touch the ground. Lightning holds it up.',
+        'Sky-shepherds once rode the squalls here, taming storms like hounds.',
+        'The Crown\u2019s heart is a captured thunderclap, still echoing its first and only word.'],
+  plac:['the Hanging Peak','the Squall Stairs','the Thunder Anvil','the Sky Shepherds\u2019 Huts','the Echo Crown'],
+  bei:['the Thunderclap','the Storm Choir','the Voltborn','the Squall Warden'],
+  rel:['a shepherd\u2019s lightning crook','the Captured Clap','a feather of static']},
+ {name:'VOID RIFT',hue:290,floor:'C',wall:'X',deco:'T',tint:'rgba(90,40,160,0.14)',dark:0.55,root:39,
+  pre:['VOID','NULL','RIFT','UMBRAL','HOLLOW','STARVE','DUSK','EVENTIDE','ABSENT','UNMADE','GAP','SILENT'],
+  lore:['This is the wound itself: the place the Rift came from. Light goes in and does not come out.',
+        'The Shadow Warden fled here to be born. Here, being forgotten is how you die.',
+        'Navigators cross the Void by carrying a name they refuse to forget.'],
+  plac:['the First Wound','the Unmade Road','the Silence','the Hungering Dark','the Nameless Gate'],
+  bei:['the Unmaker','the Silent Choir','the Riftborn','the Warden\u2019s Shadow'],
+  rel:['a name nobody will say','the Last Lantern','a shard of pure night']},
+ {name:'CRYSTAL GARDEN',hue:320,floor:'m',wall:'L',deco:'L',tint:'rgba(255,120,220,0.07)',dark:0.08,root:58,
+  pre:['CRYSTAL','PRISM','GLASS','OPAL','SHARD','GLEAM','FACET','LUMEN','GEODE','QUARTZ','RADIANT','CLEAR'],
+  lore:['The Garden crystallized around the Third Shard\u2019s first heartbeat. Every flower is a frozen echo.',
+        'The crystal folk traded memories as currency, until they traded the memory of the trade.',
+        'Prisms here bend light into music. Some visitors never stop listening.'],
+  plac:['the Facet Fields','the Prism Choir','the Geode Cathedral','the Refraction Pools','the Lumen Court'],
+  bei:['the Prism Queen','the Crystal Choir','the Facetborn','the Lumen Warden'],
+  rel:['the First Facet','a lumen seed','the Queen\u2019s tuning crystal']},
+ {name:'SPOREWOOD DEEP',hue:95,floor:'.',wall:'t',deco:'M',tint:'rgba(140,255,120,0.06)',dark:0.3,root:48,
+  pre:['SPORE','MYCEL','FUNhus','CAP','PUFF','ROT','MOLD','LOAM','RUST','VELVET','DAMP','UNDERGROWTH'],
+  lore:['Below the Verdant Maw, the forest dreams, and the dream is denser than the wood.',
+        'The Sporewood breathes for the whole world, one slow breath every hundred years.',
+        'Mushrooms here grew into cities. The mushroom folk are patient, and they remember guests.'],
+  plac:['the Dreaming Cap','the Mycel Roads','the Velvet Court','the Damp Cathedral','the Rotfair'],
+  bei:['the Great Cap','the Spore Choir','the Mycelborn','the Velvet Warden'],
+  rel:['a lantern of living spores','the Cap\u2019s silver ring','the Rotfair\u2019s last prize']},
+ {name:'ABYSSAL FORGE',hue:8,floor:'C',wall:'X',deco:'B',tint:'rgba(255,60,40,0.12)',dark:0.5,root:36,
+  pre:['ABYSS','DEMON','IRON','CHAIN','FURNACE','DREAD','GRIM','SLAGHEART','ANVIL','FIREPIT','BOTTOM','LAST'],
+  lore:['At the bottom of everything, the Rift built a forge to make more of itself.',
+        'The Abyssal Forge does not create weapons. It creates reasons to use them.',
+        'The last shard-light in the world is stoked here, kept burning so the dark has something to hate.'],
+  plac:['the Bottom Anvil','the Chainworks','the Furnace Gate','the Dread Foundry','the Last Ember'],
+  bei:['the Forgefather','the Dread Choir','the Ironborn','the Abyss Warden'],
+  rel:['the Bottom Anvil itself','a chain-link of night','the Last Ember']}
+];
+REALMS[8].pre[2]='FUNGAL';
+
+const BASES={
+ blob:{rows:[
+ "................","................","................","......BBBB......","....BBBBBBBB....","...BBBBBBBBBB...","..BBBWBBBBWBBB..","..BBEBBBBBBEBB..","..BBBBAUUUBBBB..",".BBBBBBBBBBBBB..",".BBBBBBBBBBBBB..",".BDDDDDDDDDDDB..","..DDDDDDDDDDD...","...DDDDDDDDD....","................","................"],
+ sec:[
+ "................","................","................","................","......BBBB......","....BBBBBBBB....","...BBBBBBBBBB...","..BBBWBBBBWBBB..","..BBEBBBBBBEBB..",".BBBBAUUUBBBBB..",".BBBBBBBBBBBBB..",".BDDDDDDDDDDDB..","..DDDDDDDDDDD...","...DDDDDDDD.....","................","................"]},
+ flyer:{rows:[
+ "................","................","..D..........D..",".DD...BBBB...DD.",".DDD.BBBBBB.DDD.",".DDDBBBBBBBBDDD.","..DBBWBBBBWBBD..","...BBEBBBBEBB...","....BBBAABBB....",".....BBBBBB.....","......BBBB......","................","................","................","................","................"],
+ sec:[
+ "................","................","................","................",".D....BB....D...",".DD..BBBB..DD...",".DDD.BBBB.DDD...",".DDBBWBBWBBDD...","..DBBEBBEBBD....","...BBBAABBB.....","....BBBBBB......",".....BBBB.......","................","................","................","................"]},
+ crawler:{rows:[
+ "................","................",".D...D....D...D.","..D..D....D..D..","...BBBBBBBBB....","..BBBBBBBBBBB...",".BBWBBBBBBBWBB..",".BBEBBBBBBBEBB..","..BBBBBBBBBBB...","...BBBBBBBBB....","..D..D....D..D..",".D...D....D...D.","................","................","................","................"],
+ sec:[
+ "................","................",".D...D....D...D.","..D..D....D..D..","...BBBBBBBBB....","..BBBBBBBBBBB...",".BBWBBBBBBBWBB..",".BBEBBBBBBBEBB..","..BBBBBBBBBBB...","...BBBBBBBBB....","...D..D..D..D...","..D..D....D..D..","................","................","................","................"]},
+ spirit:{rows:[
+ "................","................","......BBBB......","....BBBBBBBB....","...BBBBBBBBBB...","...BWBBBBBBWB...","...BEBBBBBBEB...","...BBBBBBBBBB...","...BBBAAAABBB...","...BBBBBBBBBB...","...BBBBBBBBBB...","...BB.BB.BB.B...","...B...B...B....","................","................","................"],
+ sec:[
+ "................","................","......BBBB......","....BBBBBBBB....","...BBBBBBBBBB...","...BWBBBBBBWB...","...BEBBBBBBEB...","...BBBBBBBBBB...","...BBBAAAABBB...","...BBBBBBBBBB...","....BBBBBBBB....","....BB.BB.BB....",".....B...B......","................","................","................"]},
+ brute:{rows:[
+ "................","....D......D....","...DDD....DDD...","...DBBDBBDBDD...","....BBBBBBBB....","...BBBBBBBBBB...","..BBWBBBBBBWBB..","..BBEBBBBBBEBB..","..BBBBBAAABBBB..","..BBBBBBBBBBBB..","...BBBBBBBBBB...","...DDDDDDDDDD...","..DDD......DDD..","..DD........DD..","................","................"],
+ sec:[
+ "................","....D......D....","...DDD....DDD...","...DBBDBBDBDD...","....BBBBBBBB....","...BBBBBBBBBB...","..BBWBBBBBBWBB..","..BBEBBBBBBEBB..","..BBBBBAAABBBB..","..BBBBBBBBBBBB..","...BBBBBBBBBB...","...DDDDDDDDDD...","..DDD......DDD..",".DDD........DD..","................","................"]},
+ wisp:{rows:[
+ "................","................","................","................","......BBBB......",".....BBBBBB.....","....BBWWWWBB....","....BWEEEWEB....","....BBWWWWBB....",".....BBBBBB.....","......BBBB......",".....B.BB.B.....","................","................","................","................"],
+ sec:[
+ "................","................","................","................","................","......BBBB......",".....BBBBBB.....","....BBWWWWBB....","....BWEEEWEB....","....BBWWWWBB....",".....BBBBBB.....","......BBBB......","......B..B......","................","................","................"]},
+ serpent:{rows:[
+ "................","................","......BBBB......",".....BBBBBB.....","....BBWWBBBB....","....BBEEBBBB....","....BBBBBBBB....","...BB.BBBB......","..BB............",".BB.............",".B..BBBB........","....BBBBBB......",".....BBBBBB.....","......BBBB......","................","................"],
+ sec:[
+ "................","................","......BBBB......",".....BBBBBB.....","....BBWWBBBB....","....BBEEBBBB....","....BBBBBBBB....","...BB.BBBB......","..BB............",".BB.............",".B...BBBB.......","....BBBBBBB.....",".....BBBBBBB....","......BBBBB.....","................","................"]},
+ husk:{rows:[
+ "................","................","......BBBB......",".....BBBBBB.....",".....BWBBWB.....",".....BEBBEB.....",".....BBBBBB.....","......BBBB......","...BBBBBBBBBB...","..B..BBBBBB..B..",".....BBBBBB.....",".....BB..BB.....",".....BB..BB.....","....BB....BB....","................","................"],
+ sec:[
+ "................","................","......BBBB......",".....BBBBBB.....",".....BWBBWB.....",".....BEBBEB.....",".....BBBBBB.....","......BBBB......","...BBBBBBBBBB...","..B..BBBBBB..B..",".....BBBBBB.....",".....BB..BB.....",".....BB..BB.....","....BB....BB....","................","................"]},
+ watcher:{rows:[
+ "................","................","................","....BBBBBBBB....","..BBBBBBBBBBBB..",".BBBBWWWWWWBBBB.",".BBBWEEEEEEWBBB.",".BBBWWEAAEWWBBB.",".BBBWEEEEEEWBBB.",".BBBBWWWWWWBBBB.","..BBBBBBBBBBBB..","....BBBBBBBB....","................","................","................","................"],
+ sec:[
+ "................","................","................","....BBBBBBBB....","..BBBBBBBBBBBB..",".BBBBWWWWWWBBBB.",".BBBWEEEEEEWBBB.",".BBBWWEAAEWWBBB.",".BBBWEEEEEEWBBB.",".BBBBWWWWWWBBBB.","..BBBBBBBBBBBB..","....BBBBBBBB....","................","................","................","................"]}
+};
+const BASENAMES={blob:'SLIME',flyer:'WING',crawler:'CREEPER',spirit:'WRAITH',brute:'BRUTE',wisp:'WISP',serpent:'SERPENT',husk:'HUSK',watcher:'EYE'};
+
+const speciesByRealm=[];
+let SPECIES=[];
+(function buildSpecies(){
+  for(let r=0;r<REALMS.length;r++){
+    const R=REALMS[r], list=[];
+    const rng=mkRng(9000+r*131);
+    const used=new Set();
+    for(let i=0;i<32;i++){
+      let name='';
+      for(let tries=0;tries<40;tries++){
+        name=R.pre[Math.floor(rng()*R.pre.length)]+' '+BASENAMES[['blob','flyer','crawler','spirit','brute','wisp','serpent','husk','watcher'][Math.floor(rng()*9)]];
+        if(!used.has(name)) break;
+      }
+      used.add(name);
+      const base=['blob','flyer','crawler','spirit','brute','wisp','serpent','husk','watcher'][Math.floor(rng()*9)];
+      const tier=1+Math.floor(rng()*3)+(i>=24?1:0);
+      const hue=R.hue+(rng()*44-22);
+      const body=xhsl(hue,55+rng()*25,38+rng()*14);
+      const eye=xluma(body)>0.5?'#181828':'#ffffff';
+      const kind='sp'+r+'_'+i;
+      const pal={B:body,D:xdark(body,0.62),E:eye,A:xhsl(hue+150,70,60),W:'#ffffff',U:xdark(body,1.25)};
+      const k={
+        hp:2+Math.round(r*1.6+tier*0.9+rng()*2), dmg:1+Math.floor(r/3)+(rng()<0.35?1:0),
+        spd:0.4+rng()*0.5, chase:105+rng()*55, w:12,h:9, spr:'xs_'+kind,
+        xp:2+r*2+tier, realm:r, tier:tier
+      };
+      if(base==='flyer'||base==='wisp'){ k.fly=1; k.h=8; }
+      if(base==='spirit'&&rng()<0.5) k.noclip=1;
+      if(base==='spirit') k.ghost=1;
+      if(base==='crawler'||base==='serpent') k.lunge=1;
+      if(base==='wisp'&&rng()<0.6) k.shoot=1;
+      if(base==='brute'){ k.w=13; k.h=11; }
+      if(base==='watcher'&&rng()<0.5) k.shoot=1;
+      if(rng()<0.12) k.greedy=1;
+      EKIND[kind]=k;
+      EKIND_CODENAME[kind]=name;
+      XADD('monsters');
+      list.push({kind,name,base,pal,tier});
+      SPR['xs_'+kind]=[sprite(BASES[base].rows,pal),sprite(BASES[base].sec,pal)];
+    }
+    speciesByRealm.push(list);
+    const gi='g'+r;
+    const gpal={B:xhsl(R.hue+14,60,30),D:xdark(xhsl(R.hue+14,60,30),0.6),E:xhsl(R.hue+160,80,62),H:'#e8ecff',W:xhsl(R.hue+20,70,72)};
+    EKIND[gi]={hp:40+r*26,dmg:2+Math.floor(r/4),spd:0.55+r*0.02,chase:280,w:22,h:16,spr:'xg_'+gi,boss:'guardian',guardian:r,xp:45+r*12};
+    EKIND_CODENAME[gi]=R.name+' GUARDIAN';
+    SPR['xg_'+gi]=sprite(BOSS,gpal);
+    XADD('guardians');
+  }
+  SPECIES=speciesByRealm.reduce((a,l)=>a.concat(l),[]);
+})();
+
+(function buildThemes(){
+  const scales=[[0,3,5,7,10],[0,2,3,7,8],[0,2,5,7,9],[0,1,5,7,8],[0,3,5,6,10]];
+  THEMES.nexus={tempo:0.2,wave:'triangle',vol:0.026,seq:(function(){const s=[];const sc=scales[2];for(let i=0;i<32;i++){s.push(i%4===0?60+sc[(i/4)%sc.length]:0);}return s;})()};
+  for(let r=0;r<REALMS.length;r++){
+    const R=REALMS[r], sc=scales[r%scales.length], seq=[];
+    for(let i=0;i<32;i++){
+      if(i%2===0) seq.push(R.root+sc[(i/2)%sc.length]+((i%16===14)?12:0));
+      else seq.push(0);
+    }
+    THEMES['realm'+r]={tempo:0.16+0.02*(r%5),wave:r%3===0?'square':'triangle',vol:0.02,seq};
+  }
+  XADD('songs',11);
+})();
+
+function realmUnlocked(r){
+  if(r<=1) return true;
+  return !!(G.flags['guardian'+(r-1)]||(G.flags.bestDepth||0)>=10*r);
+}
+const NEXUS_PORTALS=[];
+(function buildNexusPortals(){
+  const xs=[4,8,12,16,20];
+  for(let r=0;r<10;r++){
+    const tx=xs[r%5], ty=r<5?6:14;
+    NEXUS_PORTALS.push({r,tx,ty});
+  }
+})();
+
+const sageDlg=function(){
+  const f=G.flags;
+  const open=REALMS.filter((R,r)=>realmUnlocked(r)).length;
+  if(f.gameWon&&f.sageDeep) return {lines:['TEN WORLDS. TEN GUARDIANS.','AND STILL THE RIFT HUNGERS.','YOU ARE THE LIGHT IT FEARS, HERO.']};
+  if(f.gameWon) return {lines:['YOU CLOSED THE WOUND ABOVE.','BUT THE RIFT BRANCHED, DEEP DOWN.','TEN BROKEN WORLDS DRIFT IN IT.','STEP THROUGH THE GATES. FREE THEM.','GUARDIANS LEFT INSIDE: '+(10-open)+'.'],onEnd(){ f.sageDeep=1; }};
+  if(open>2) return {lines:['THE GATES ANSWER YOU.','EACH WORLD HOLDS A GUARDIAN.','FELL THEM ALL, AND THE RIFT','WILL STARVE.']};
+  return {lines:['I AM ORUN, KEEPER OF THE GATES.','THE SHADOW WARDEN WAS ONLY','THE FIRST HAND OF THE RIFT.','TEN WORLDS DRIFT INSIDE IT.','FREE THEM, HERO. GROW STRONGER.']};
+};
+const boardDlg=function(){
+  const f=G.flags;
+  if(f.bountyDone&&!f.bountyClaimed){
+    const b=XBOUNTIES[f.bountyId];
+    return {lines:['BOUNTY COMPLETE: '+b.name,'THE BOARD PAYS ITS DEBTS.'],onEnd(){
+      const P=G.player;
+      P.coins+=b.reward;
+      toast('GOT '+b.reward+' COINS!');
+      if(b.charm){ giveCharm(pickCharmReward(b.realm)); }
+      achieve('bounty1');
+      f.bountyCount=(f.bountyCount||0)+1;
+      if(f.bountyCount>=10) achieve('bounty10');
+      if(f.bountyCount>=30) achieve('bounty30');
+      if(f.bountyCount>=80) achieve('bounty80');
+      if(f.bountyCount>=XBOUNTIES.length) achieve('bountyAll');
+      f.bountyClaimed=1; SFX.coin();
+    }};
+  }
+  if(f.bountyId!==undefined&&!f.bountyDone){
+    const b=XBOUNTIES[f.bountyId];
+    return {lines:['BOUNTY: '+b.name,'SLAIN '+Math.min(f.bountyGot||0,b.need)+' / '+b.need,'THE BOARD WAITS.']};
+  }
+  const next=f.bountyNext||0;
+  if(next>=XBOUNTIES.length) return {lines:['THE BOARD IS EMPTY.','YOU HAVE TAKEN EVERY BOUNTY.','LEGEND, HERO.']};
+  const b=XBOUNTIES[next];
+  return {lines:['BOUNTY OFFERED:','SLAY '+b.need+' '+b.targetName+'S','IN THE '+REALMS[b.realm].name+'.','REWARD: '+b.reward+' COINS'+(b.charm?' + A CHARM':''),'.','ACCEPT?'],onEnd(){
+    f.bountyId=next; f.bountyGot=0; f.bountyDone=0; f.bountyClaimed=0; f.bountyNext=next+1;
+    toast('BOUNTY ACCEPTED: '+b.name);
+    SFX.quest();
+  }};
+};
+const traderDlg=function(){
+  const f=G.flags;
+  if(!f.traderGift) return {lines:['I TRADE IN LUCK, NOT COINS.','A GIFT, FOR THE HERO:','A CHARM. WEAR IT WELL.'],onEnd(){ f.traderGift=1; giveCharm(pickCharmReward(0)); }};
+  const owned=(f.charms||[]).length;
+  return {lines:['CHARMS CARRIED: '+owned,'FELL GUARDIANS AND BOUNTIES','TO EARN MORE.','WEAR YOUR BEST AT THE PAUSE MENU.']};
+};
+const NPC_NAMESX={sage:'RIFT SAGE ORUN',board:'BOUNTY BOARD',trader:'CHARM TRADER VEX'};
+
+const nexusThings=[
+  npc('sage',12,9,'elder','down',sageDlg),
+  npc('board',15,9,'vill1','down',boardDlg),
+  npc('trader',9,9,'shop','down',traderDlg),
+  signEnt(11,11,'RIFT NEXUS. TEN GATES. TEN WORLDS.'),
+  signEnt(16,11,'BOUNTY BOARD: COINS FOR MONSTER WORK.'),
+  chestEnt('nexusPotion',6,10,'bigpotion'),
+  chestEnt('nexusBombs',18,10,'bombs')
+];
+const nexusWarps=NEXUS_PORTALS.map(p=>({x:p.tx*16,y:p.ty*16,w:16,h:16,to:'realm'+p.r,tx:3,ty:4,portal:p.r}));
+
+MAPS.nexus={
+  w:26,h:20,theme:'nexus',spawn:{tx:12,ty:16},
+  build(g){
+    rect(g,0,0,26,20,'X');
+    rect(g,2,2,22,16,'m');
+    for(const p of NEXUS_PORTALS){ g[p.ty][p.tx]='V'; }
+    const pil=[[3,4],[22,4],[3,15],[22,15],[7,9],[17,9],[6,10],[18,10]];
+    for(const t of pil) if(g[t[1]][t[0]]==='m') g[t[1]][t[0]]='L';
+    rect(g,11,11,4,1,'p');
+    g[16][12]='V';
+    for(const t of [[4,7],[4,13],[8,7],[8,13],[12,7],[12,13],[16,7],[16,13],[20,7],[20,13],[12,8],[12,10]]) if(g[t[1]][t[0]]==='m') g[t[1]][t[0]]=',';
+  },
+  warps:nexusWarps.concat([{x:12*16,y:16*16,w:16,h:16,to:'village',tx:30,ty:19}]),
+  things:nexusThings
+};
+Object.assign(NPC_NAMES,NPC_NAMESX);
+
+(function buildRealmMaps(){
+  for(let r=0;r<10;r++){
+    const R=REALMS[r];
+    const w=42,h=32;
+    const things=[];
+    const warps=[];
+    const rng=mkRng(400+r*17);
+    const arenaX=w-11, arenaY=h-11;
+    (function(){
+      const list=speciesByRealm[r];
+      for(let i=0;i<12;i++){
+        const s=list[Math.floor(rng()*list.length)];
+        const tx=4+Math.floor(rng()*(w-16)), ty=4+Math.floor(rng()*(h-16));
+        if(tx<arenaX-2&&ty<arenaY-2) things.push(en(s.kind,tx,ty));
+      }
+      for(let i=0;i<2;i++){
+        things.push(chestEnt('r'+r+'loot'+i,6+i*3,26+i*2,i===0?'coins':'bombs'));
+      }
+      for(let i=0;i<3;i++){
+        const li=r*14+3+i;
+        things.push(chestEnt('r'+r+'lore'+i,20+i*4,6+i*3,'lore:'+li));
+      }
+      things.push(chestEnt('r'+r+'charm',24,22,'charm:'+pickCharmSeed(r,5)));
+      for(let i=0;i<3;i++) things.push(chestEnt('r'+r+'sec'+i,10+i*9,14+i*5,'coins'));
+      things.push(signEnt(5,5,'THE '+R.name+'. THE RIFT TOOK THIS WORLD.'));
+      things.push(signEnt(arenaX-3,arenaY-2,'BEYOND: '+R.name+' GUARDIAN. TURN BACK.'));
+      things.push({type:'enemy',kind:'g'+r,tx:arenaX+4,ty:arenaY+4});
+    })();
+    warps.push({x:2*16,y:3*16,w:16,h:16,to:'nexus',tx:12,ty:17});
+    MAPS['realm'+r]={
+      w,h,theme:'realm'+r,spawn:{tx:3,ty:4},
+      build(g){
+        rect(g,0,0,w,h,'X');
+        rect(g,2,2,w-4,h-4,R.floor);
+        for(let i=0;i<26;i++){
+          const bw=2+Math.floor(rng()*4), bh=2+Math.floor(rng()*3);
+          const bx=4+Math.floor(rng()*(w-bw-8)), by=4+Math.floor(rng()*(h-bh-8));
+          if(bx>arenaX-4&&by>arenaY-4) continue;
+          rect(g,bx,by,bw,bh,R.wall);
+        }
+        for(let i=0;i<10;i++){
+          const tx=3+Math.floor(rng()*(w-6)), ty=3+Math.floor(rng()*(h-6));
+          if(g[ty][tx]===R.floor&&!(tx>arenaX-2&&ty>arenaY-2)) g[ty][tx]=R.deco;
+        }
+        for(let i=0;i<8;i++){
+          const tx=4+Math.floor(rng()*(w-8)), ty=4+Math.floor(rng()*(h-8));
+          if(g[ty][tx]===R.floor) g[ty][tx]='B';
+        }
+        rect(g,arenaX,arenaY,9,9,R.floor);
+        g[arenaY][arenaX]='L'; g[arenaY][arenaX+8]='L';
+        g[arenaY+8][arenaX]='L'; g[arenaY+8][arenaX+8]='L';
+        g[4][2]='.'; g[5][2]='.';
+        rect(g,2,3,1,3,R.floor);
+      },
+      warps,things
+    };
+    BFLOOR['realm'+r]=R.floor;
+    XADD('realms');
+    XADD('secrets',3);
+    XADD('signs',2);
+  }
+})();
+
+function charmById(id){ return XCHARMS[parseInt(String(id).slice(1),10)]; }
+function activeCharm(){
+  const f=G.flags;
+  if(!f.charmEq||!f.charms||!f.charms.length) return null;
+  return charmById(f.charms[f.charmEq%f.charms.length]);
+}
+function charmFx(key){
+  const c=activeCharm();
+  return c&&c.fx[key]?c.fx[key]:0;
+}
+function giveCharm(id){
+  const f=G.flags;
+  if(!f.charms) f.charms=[];
+  if(f.charms.indexOf(id)<0) f.charms.push(id);
+  const c=charmById(id);
+  toast('CHARM: '+c.name+' (EQUIP IN PAUSE MENU)');
+  SFX.item();
+  const n=f.charms.length;
+  if(n>=5) achieve('charms5');
+  if(n>=15) achieve('charms15');
+  if(n>=40) achieve('charms40');
+  if(n>=100) achieve('charms100');
+}
+function pickCharmSeed(realm,minTier){
+  let best=null;
+  for(const c of XCHARMS){
+    if(c.realm!==realm) continue;
+    if(c.tier<minTier) continue;
+    if(!best||c.tier>best.tier) best=c;
+  }
+  return best?best.id:XCHARMS[0].id;
+}
+function pickCharmReward(realm){
+  const f=G.flags;
+  const owned=f.charms||[];
+  const pool=XCHARMS.filter(c=>c.realm===realm&&owned.indexOf(c.id)<0);
+  const all=XCHARMS.filter(c=>owned.indexOf(c.id)<0);
+  const src=pool.length?pool:all;
+  if(!src.length) return XCHARMS[0].id;
+  return src[Math.floor(Math.random()*src.length)].id;
+}
+
+(function buildBounties(){
+  XBOUNTIES=[];
+  for(let r=0;r<10;r++){
+    const rng=mkRng(5000+r*97);
+    for(let i=0;i<24;i++){
+      const s=speciesByRealm[r][Math.floor(rng()*speciesByRealm[r].length)];
+      const need=3+Math.floor(rng()*6);
+      const reward=12+r*9+need*3;
+      XBOUNTIES.push({realm:r,kind:s.kind,targetName:s.name,need,reward,charm:i%6===5,id:'b'+r+'_'+i,
+        name:'SLAY '+need+' '+s.name+'S'});
+      XADD('bounties');
+    }
+  }
+})();
+
+(function buildLore(){
+  XLORE=[];
+  for(let r=0;r<10;r++){
+    const R=REALMS[r];
+    for(let a=0;a<R.lore.length;a++){
+      XLORE.push({realm:r,title:R.name+' CHRONICLE '+(a+1),text:R.lore[a]});
+      XADD('lore');
+    }
+    const rng=mkRng(3100+r*53);
+    for(let i=0;i<11;i++){
+      const pl=R.plac[Math.floor(rng()*R.plac.length)], be=R.bei[Math.floor(rng()*R.bei.length)], re=R.rel[Math.floor(rng()*R.rel.length)];
+      const t=[
+        'SCOUT NOTE: '+pl.toUpperCase()+' LIES BREACHED. '+be.toUpperCase()+' MOVES AT DUSK.',
+        'RECOVERED PRAYER: KEEP US FROM '+pl.toUpperCase()+', AND FROM THE HUNGER OF '+be.toUpperCase()+'.',
+        'FIELD JOURNAL: WE SAW '+re.toUpperCase()+' GLINTING UNDER '+pl.toUpperCase()+'. WE DID NOT TOUCH IT. WISE.',
+        'RIFT LEDGER: DAY '+ (11+i) +'. THE WAY TO '+pl.toUpperCase()+' NARROWS. '+be.toUpperCase()+' SINGS AT NIGHT.',
+        'ELDRA ARCHIVE: THE '+R.name+' GAVE US '+re.toUpperCase()+'. THE RIFT GAVE US SILENCE.',
+        'SURVIVOR TALE: '+be.toUpperCase()+' ONCE WALKED GENTLY IN '+pl.toUpperCase()+'. THE RIFT UNMADE THAT.',
+        'CARVED STONE: BELOW '+pl.toUpperCase()+' SLEEPS A PROMISE. ABOVE IT WAKES '+be.toUpperCase()+'.',
+        'HERO\u2019S MARGIN NOTE: IF YOU CARRY '+re.toUpperCase()+', DO NOT SHOW IT NEAR '+pl.toUpperCase()+'.',
+        'TORN PAGE: ...AND THE SHARDS WERE NEVER THREE. THE WORLDS EACH KEPT A PIECE OF THE LIGHT.',
+        'GUARDIAN\u2019S VOW: I HOLD '+pl.toUpperCase()+' UNTIL A LIGHT STRONGER THAN THE RIFT COMES.',
+        'LAST SCOUT REPORT: '+R.name+' IS NOT EVIL. IT IS HUNGRY. THERE IS A DIFFERENCE, AND IT MATTERS.'
+      ][i];
+      XLORE.push({realm:r,title:R.name+' NOTE '+(i+1),text:t});
+      XADD('lore');
+    }
+  }
+})();
+
+(function buildAch(){
+  const push=(id,name,desc)=>{ ACH.push({id,name,desc}); XADD('achievements'); };
+  for(let r=0;r<10;r++){
+    push('guardian'+r,'GATEBREAKER '+ROMAN[Math.min(9,r)],'Defeat the '+REALMS[r].name+' Guardian');
+    push('visit'+r,'WORLDS: '+ROMAN[Math.min(9,r)],'Enter the '+REALMS[r].name);
+  }
+  push('lvl5','RISING STAR','Reach level 5');
+  push('lvl10','VETERAN','Reach level 10');
+  push('lvl15','CHAMPION','Reach level 15');
+  push('lvl20','LEGEND OF THE RIFT','Reach level 20');
+  push('lvl25','BEYOND MORTAL','Reach level 25');
+  push('charms5','KEEPSAKES','Own 5 charms');
+  push('charms15','COLLECTOR','Own 15 charms');
+  push('charms40','HOARDER','Own 40 charms');
+  push('charms100','CHARM SOVEREIGN','Own 100 charms');
+  push('bounty1','CONTRACTOR','Complete a bounty');
+  push('bounty10','BOUNTY HUNTER','Complete 10 bounties');
+  push('bounty30','RIFT MARSHAL','Complete 30 bounties');
+  push('bounty80','BOARD MASTER','Complete 80 bounties');
+  push('bountyAll','THE WHOLE BOARD','Complete every bounty');
+  push('lore5','CURIOUS','Read 5 lore entries');
+  push('lore25','SCHOLAR','Read 25 lore entries');
+  push('lore70','ARCHIVIST','Read 70 lore entries');
+  push('loreAll','KNOWING ALL','Read every lore entry');
+  push('kills250','RIFT SCOURGE','Defeat 250 foes');
+  push('kills500','WORLDBREAKER','Defeat 500 foes');
+  push('kills1000','THOUSAND SLAIN','Defeat 1000 foes');
+  push('seen50','BESTIARY I','Discover 50 species');
+  push('seen150','BESTIARY II','Discover 150 species');
+  push('seen300','BESTIARY MASTER','Discover 300 species');
+  push('nexus','BETWEEN WORLDS','Find the Rift Nexus');
+  push('gate','RIFTWALKER','Open the village rift gate');
+  push('depth150','STARLESS','Reach depth 150');
+  push('depth200','BOTTOM FEEDER','Reach depth 200');
+})();
+
+function ensureExt(){
+  const P=G.player;
+  if(!P) return;
+  if(P.xp===undefined){ P.xp=0; P.lvl=1; }
+}
+function xpNeed(l){ return 8+l*7; }
+function grantXp(n){
+  ensureExt();
+  const P=G.player;
+  P.xp+=Math.round(n*(1+charmFx('xp')));
+  while(P.xp>=xpNeed(P.lvl)&&P.lvl<30){
+    P.xp-=xpNeed(P.lvl); P.lvl++;
+    P.maxHp=Math.min(30,P.maxHp+2); P.hp=Math.min(P.maxHp,P.hp+2);
+    burst(P.x,P.y-10,'#ffd23f',18); burst(P.x,P.y-10,'#54e0ff',10);
+    SFX.shard();
+    toast('LEVEL UP! LEVEL '+P.lvl+'!');
+    if(P.lvl>=5) achieve('lvl5');
+    if(P.lvl>=10) achieve('lvl10');
+    if(P.lvl>=15) achieve('lvl15');
+    if(P.lvl>=20) achieve('lvl20');
+    if(P.lvl>=25) achieve('lvl25');
+  }
+}
+function atkBonus(){ ensureExt(); return Math.floor(G.player.lvl/3)+charmFx('atk'); }
+function seenCount(){ let n=0; for(const k in EKIND_CODENAME) if(G.flags['seen:'+k]) n++; return n; }
+function loreReadCount(){ let n=0; for(const l of XLORE) if(G.flags['lore:'+l.title]) n++; return n; }
+
+const origKillEnemy=killEnemy;
+killEnemy=function(e){
+  const wasGuardian=EKIND[e.kind]&&EKIND[e.kind].guardian!==undefined;
+  const preShards=G.player?G.player.shards:0;
+  origKillEnemy(e);
+  const P=G.player;
+  if(!P) return;
+  const k=EKIND[e.kind];
+  if(k&&k.xp) grantXp(k.xp);
+  const f=G.flags;
+  if(f.bountyId!==undefined&&!f.bountyDone){
+    const b=XBOUNTIES[f.bountyId];
+    if(b&&e.kind===b.kind){
+      f.bountyGot=(f.bountyGot||0)+1;
+      if(f.bountyGot>=b.need){ f.bountyDone=1; toast('BOUNTY COMPLETE! RETURN TO THE BOARD!'); SFX.quest(); }
+      else toast('BOUNTY: '+Math.min(f.bountyGot,b.need)+'/'+b.need+' '+b.targetName+'S');
+    }
+  }
+  if(wasGuardian){
+    const r=k.guardian;
+    f['guardian'+r]=1;
+    achieve('guardian'+r);
+    grantXp(k.xp);
+    const c=pickCharmSeed(r,1+Math.floor(r/2));
+    giveCharm(c);
+    dropItem(e.x,e.y-4,'coin',40+r*20);
+    dropItem(e.x+10,e.y,'heart',0);
+    dropItem(e.x-10,e.y,'bigpotion',0);
+    toast('THE '+REALMS[r].name+' GUARDIAN FALLS!'+(r<9?' A NEW GATE OPENS!':''));
+    G.shake=30; SFX.bossdie();
+    for(let i=0;i<6;i++) burst(e.x+(Math.random()-0.5)*40,e.y-10-Math.random()*24,'#ffd23f',14);
+  }
+  const luck=charmFx('luck'), coinM=charmFx('coin');
+  if(Math.random()<0.08+luck) dropItem(e.x+6,e.y-4,'heart',0);
+  if(Math.random()<0.1+luck*0.5+coinM) dropItem(e.x-6,e.y-4,'coin',2+Math.floor(Math.random()*3));
+  if(G.stats.kills>=250) achieve('kills250');
+  if(G.stats.kills>=500) achieve('kills500');
+  if(G.stats.kills>=1000) achieve('kills1000');
+  const sc=seenCount();
+  if(sc>=50) achieve('seen50');
+  if(sc>=150) achieve('seen150');
+  if(sc>=300) achieve('seen300');
+};
+
+const origHitEnemy=hitEnemy;
+hitEnemy=function(e,dmg,fx,fy){
+  const bonus=(G.player&&!e.hostile)?atkBonus():0;
+  origHitEnemy(e,dmg+bonus,fx,fy);
+  if(G.dmgNums){
+    const num=dmg+bonus;
+    X.dmgNums.push({x:e.x,y:e.y-14,txt:''+num,life:36});
+    if(X.dmgNums.length>60) X.dmgNums.shift();
+  }
+};
+
+const origDamagePlayer=damagePlayer;
+damagePlayer=function(d,fx,fy){
+  const g=charmFx('guard');
+  if(g&&Math.random()<g&&!G.player.dying){
+    burst(G.player.x,G.player.y-8,'#8fe8ff',8);
+    toast('CHARM WARD!');
+    SFX.blip();
+    return;
+  }
+  origDamagePlayer(d,fx,fy);
+};
+
+const origUpdateEnemy=updateEnemy;
+updateEnemy=function(e){
+  const k=EKIND[e.kind];
+  if(k&&k.guardian!==undefined){
+    origUpdateEnemy(e);
+    const P=G.player;
+    if(P.dying||G.state!=='play') return;
+    e.gt=(e.gt||0)+1;
+    if(e.gt%150===60){
+      bossFire(e,8+k.guardian,1.1+k.guardian*0.05,Math.random()*6);
+      SFX.roar(); G.shake=6;
+    }
+    if(e.gt%300===150&&G.ents.filter(x=>!x.dead&&x.type==='enemy'&&EKIND[x.kind]&&EKIND[x.kind].realm===k.guardian).length<4){
+      const list=speciesByRealm[k.guardian];
+      for(let i=0;i<2;i++){
+        const s=list[Math.floor(Math.random()*list.length)];
+        const m=makeThing({type:'enemy',kind:s.kind,tx:Math.floor(e.x/16)+(i?1:-1),ty:Math.floor(e.y/16)+1});
+        if(m) G.ents.push(m);
+      }
+      toast('THE GUARDIAN CALLS ITS KIN!');
+    }
+    return;
+  }
+  origUpdateEnemy(e);
+};
+
+const origLoadMap=loadMap;
+loadMap=function(name,tx,ty){
+  if(name&&name.indexOf('realm')===0&&name!=='realmx'){
+    const r=parseInt(name.slice(5),10);
+    if(!isNaN(r)&&!realmUnlocked(r)){
+      toast('GATE SEALED. DEFEAT THE PREVIOUS GUARDIAN OR REACH DEPTH '+(10*r)+'.');
+      SFX.deny();
+      origLoadMap('nexus',12,15);
+      return;
+    }
+    if(!G.flags['map:'+name]){
+      toast('WORLD DISCOVERED: '+REALMS[r].name);
+      achieve('visit'+r);
+    }
+    if(!G.flags.nexusFound){ G.flags.nexusFound=1; achieve('nexus'); }
+  }
+  origLoadMap(name,tx,ty);
+};
+
+const origLoadDepth=loadDepth;
+loadDepth=function(n){
+  origLoadDepth(n);
+  if(n>=150) achieve('depth150');
+  if(n>=200) achieve('depth200');
+};
+
+const origDepthPoolFor=depthPoolFor;
+depthPoolFor=function(n){
+  const base=origDepthPoolFor(n);
+  const extra=[];
+  for(let r=0;r<10;r++){
+    if(n>8+r*12&&realmUnlocked(r)){
+      const list=speciesByRealm[r];
+      for(let i=0;i<3;i++) extra.push(list[Math.floor((n*7+i*13)%list.length)].kind);
+    }
+  }
+  return extra.length?base.concat(extra):base;
+};
+
+const origOpenChest=openChest;
+openChest=function(e){
+  const c=e&&e.content;
+  if(c&&c.indexOf&&c.indexOf('lore:')===0){
+    if(e.opened){ toast('EMPTY.'); return; }
+    e.opened=1; G.flags['chest:'+e.id]=1; SFX.chest();
+    const idx=parseInt(c.slice(5),10);
+    const l=XLORE[idx];
+    if(l){
+      G.flags['lore:'+l.title]=1;
+      const n=loreReadCount();
+      if(n>=5) achieve('lore5');
+      if(n>=25) achieve('lore25');
+      if(n>=70) achieve('lore70');
+      if(n>=XLORE.length) achieve('loreAll');
+      startDialog({lines:['LORE: '+l.title,l.text],onEnd(){}});
+    }
+    return;
+  }
+  if(c&&c.indexOf&&c.indexOf('charm:')===0){
+    if(e.opened){ toast('EMPTY.'); return; }
+    e.opened=1; G.flags['chest:'+e.id]=1; SFX.chest();
+    giveCharm(c.slice(6));
+    return;
+  }
+  origOpenChest(e);
+};
+
+const origStartNewGame=startNewGame;
+startNewGame=function(ng){
+  origStartNewGame(ng);
+  const f=G.flags;
+  delete f.bountyId; delete f.bountyGot; delete f.bountyDone; delete f.bountyClaimed; delete f.bountyNext;
+  ensureExt();
+  G.player.xp=0; G.player.lvl=1;
+  setTimeout(function(){ if(G.state==='play') toast('A RIFT GATE HAS OPENED NEAR THE VILLAGE POND...'); },100);
+};
+const origDoContinue=doContinue;
+doContinue=function(){
+  origDoContinue();
+  ensureExt();
+};
+
+const origSaveGame=saveGame;
+saveGame=function(){
+  origSaveGame();
+  try{
+    const P=G.player;
+    if(!P) return;
+    window.localStorage.setItem(XKEY,JSON.stringify({
+      xp:P.xp||0,lvl:P.lvl||1,flags:{
+        charms:G.flags.charms||[],charmEq:G.flags.charmEq||0,
+        bountyId:G.flags.bountyId,bountyGot:G.flags.bountyGot,bountyDone:G.flags.bountyDone,
+        bountyClaimed:G.flags.bountyClaimed,bountyNext:G.flags.bountyNext,bountyCount:G.flags.bountyCount||0,
+        scan:X.scan,shake:X.shake
+      }
+    }));
+  }catch(err){}
+};
+
+const ORIG_PAUSE_LEN=11;
+const origPauseItems=pauseItems;
+pauseItems=function(){
+  const list=origPauseItems();
+  const eq=activeCharm();
+  list.push('CHARMS ('+((G.flags.charms||[]).length)+')'+(eq?' *':''));
+  list.push('BOUNTIES');
+  list.push('SCANLINES: '+(X.scan?'ON':'OFF'));
+  list.push('SCREEN SHAKE: '+(X.shake?'ON':'OFF'));
+  return list;
+};
+
+const origUpdatePause=updatePause;
+updatePause=function(pr){
+  if(G.screen==='charms'){
+    const f=G.flags, n=(f.charms||[]).length;
+    if(!n){ if(pr.b||pr.p||pr.a){ G.screen=null; SFX.menu(); } return; }
+    if(pr.u){ f.charmEq=((f.charmEq||0)+n-1)%n; SFX.menu(); }
+    if(pr.d){ f.charmEq=((f.charmEq||0)+1)%n; SFX.menu(); }
+    if(pr.a){
+      const c=charmById(f.charms[f.charmEq]);
+      if(c.fx.hp){
+        const P=G.player;
+        const diff=(c.fx.hp)-((G.flags._charmHp||0));
+        if(diff>0){ P.maxHp=Math.min(30,P.maxHp+diff); P.hp=Math.min(P.maxHp,P.hp+diff); }
+        else if(diff<0){ P.maxHp=Math.max(6,P.maxHp+diff); P.hp=Math.min(P.hp,P.maxHp); }
+        G.flags._charmHp=c.fx.hp;
+      }
+      toast('EQUIPPED: '+c.name);
+      SFX.item();
+    }
+    if(pr.b||pr.p){ G.screen=null; SFX.menu(); }
+    return;
+  }
+  if(G.screen==='quests'){
+    if(pr.b||pr.p||pr.a){ G.screen=null; SFX.menu(); }
+    return;
+  }
+  if(G.screen==='loreview'){
+    if(pr.b||pr.p||pr.a){ G.screen=null; SFX.menu(); }
+    return;
+  }
+  if(!G.screen){
+    const items=pauseItems();
+    if(G.pauseSel>=ORIG_PAUSE_LEN){
+      if(pr.u){ G.pauseSel=(G.pauseSel+items.length-1)%items.length; SFX.menu(); }
+      if(pr.d){ G.pauseSel=(G.pauseSel+1)%items.length; SFX.menu(); }
+      if(pr.p){ G.state='play'; return; }
+      if(pr.a){
+        const sel=items[G.pauseSel];
+        if(sel.indexOf('CHARMS')===0){ G.screen='charms'; G.screenSel=0; SFX.menu(); }
+        else if(sel==='BOUNTIES'){ G.screen='quests'; G.screenSel=0; SFX.menu(); }
+        else if(sel.indexOf('SCANLINES')===0){ X.scan=X.scan?0:1; SFX.menu(); persistX(); }
+        else if(sel.indexOf('SCREEN SHAKE')===0){ X.shake=X.shake?0:1; SFX.menu(); persistX(); }
+      }
+      return;
+    }
+  }
+  if(G.screen==='codex'){
+    const n=codexEntries().length;
+    if(pr.u){ G.screenSel=(G.screenSel+n-1)%n; SFX.menu(); }
+    if(pr.d){ G.screenSel=(G.screenSel+1)%n; SFX.menu(); }
+    if(pr.a){
+      const ent=codexEntries()[G.screenSel];
+      if(ent&&ent.t==='LORE'){ X.loreview=ent; G.screen='loreview'; SFX.menu(); }
+    }
+    if(pr.b||pr.p){ G.screen=null; SFX.menu(); }
+    return;
+  }
+  origUpdatePause(pr);
+};
+function persistX(){
+  try{
+    const s=JSON.parse(window.localStorage.getItem(XKEY)||'{}');
+    s.flags=s.flags||{};
+    s.flags.scan=X.scan; s.flags.shake=X.shake;
+    window.localStorage.setItem(XKEY,JSON.stringify(s));
+  }catch(err){}
+}
+(function restoreX(){
+  try{
+    const s=JSON.parse(window.localStorage.getItem(XKEY));
+    if(s&&s.flags){
+      X.scan=s.flags.scan?1:0; X.shake=s.flags.shake===0?0:1;
+      if(s.flags.charms&&!G.flags.charms) G.flags.charms=s.flags.charms;
+      if(s.flags.charmEq&&!G.flags.charmEq) G.flags.charmEq=s.flags.charmEq;
+    }
+    if(s&&s.lvl&&G.player){ G.player.lvl=s.lvl; G.player.xp=s.xp||0; }
+  }catch(err){}
+})();
+
+const origCodexEntries=codexEntries;
+codexEntries=function(){
+  const list=origCodexEntries();
+  const f=G.flags;
+  const charms=f.charms||[];
+  if(charms.length){
+    list.push({t:'SEC',name:'- CHARMS -',sub:'',seen:1});
+    for(const id of charms){
+      const c=charmById(id);
+      const eq=f.charms&&f.charms[f.charmEq]===id;
+      list.push({t:'CHARM',name:c.name,sub:(eq?'EQUIPPED - ':'')+'TIER '+c.tier,seen:1});
+    }
+  }
+  list.push({t:'SEC',name:'- RIFT WORLDS -',sub:'',seen:1});
+  for(let r=0;r<10;r++){
+    list.push({t:'WORLD',name:REALMS[r].name,sub:G.flags['map:realm'+r]?'DISCOVERED':(realmUnlocked(r)?'GATE OPEN':'GATE SEALED'),seen:!!G.flags['map:realm'+r]});
+  }
+  list.push({t:'SEC',name:'- LORE -',sub:'',seen:1});
+  for(const l of XLORE){
+    const read=!!G.flags['lore:'+l.title];
+    list.push({t:'LORE',name:l.title,sub:read?'PRESS A: READ':'NOT YET FOUND',seen:read});
+  }
+  return list;
+};
+
+const origObjectiveText=objectiveText;
+objectiveText=function(){
+  const f=G.flags;
+  if(f.bountyId!==undefined&&!f.bountyDone){
+    const b=XBOUNTIES[f.bountyId];
+    if(b) return 'BOUNTY: '+b.targetName+'S '+Math.min(f.bountyGot||0,b.need)+'/'+b.need;
+  }
+  if(f.bountyDone&&!f.bountyClaimed) return 'BOUNTY DONE! RETURN TO THE BOARD';
+  return origObjectiveText();
+};
+
+const origDrawEnt=drawEnt;
+drawEnt=function(e,camx,camy){
+  const x=Math.round(e.x-camx), y=Math.round(e.y-camy);
+  if(e.type==='enemy'){
+    const k=EKIND[e.kind];
+    if(k&&k.guardian!==undefined){
+      if(e.flash>0&&(G.tick>>1)%2) return;
+      ctx.drawImage(SPR['xg_'+e.kind],x-12,y-24);
+      if(e.maxHp){
+        ctx.fillStyle='#101426'; ctx.fillRect(x-16,y-30,32,3);
+        ctx.fillStyle='#e0455a'; ctx.fillRect(x-16,y-30,Math.round(32*clamp(e.hp/e.maxHp,0,1)),3);
+      }
+      return;
+    }
+    if(k&&k.spr&&k.spr.indexOf('xs_')===0){
+      if(e.flash>0&&(G.tick>>1)%2) return;
+      if(k.ghost) ctx.globalAlpha=0.85;
+      const imgs=SPR[k.spr];
+      ctx.drawImage(imgs[(G.tick>>4)%2],x-8,y-11);
+      ctx.globalAlpha=1;
+      return;
+    }
+  }
+  if(e.type==='enemy'||e.type==='npc'){
+    const k=e.type==='enemy'?EKIND[e.kind]:null;
+    const fly=k&&k.fly;
+    ctx.globalAlpha=0.22;
+    ctx.fillStyle='#000';
+    ctx.beginPath();
+    ctx.ellipse(x,y,fly?4:6,2,0,0,7);
+    ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  origDrawEnt(e,camx,camy);
+};
+
+const origDrawPlayer=drawPlayer;
+drawPlayer=function(camx,camy){
+  const P=G.player;
+  ctx.globalAlpha=0.25;
+  ctx.fillStyle='#000';
+  ctx.beginPath();
+  ctx.ellipse(Math.round(P.x-camx),Math.round(P.y-camy),6,2,0,0,7);
+  ctx.fill();
+  ctx.globalAlpha=1;
+  origDrawPlayer(camx,camy);
+};
+
+const origRenderPause=renderPause;
+renderPause=function(){
+  if(G.screen==='charms'){
+    panel(40,20,VW-80,VH-40);
+    drawTextC(ctx,'CHARMS',VW/2,28,'#ffd23f');
+    const f=G.flags, charms=f.charms||[];
+    if(!charms.length){ drawTextC(ctx,'NO CHARMS YET',VW/2,80,'#c9c9e0'); drawTextC(ctx,'GUARDIANS AND CHESTS DROP THEM',VW/2,96,'#667'); return; }
+    for(let i=0;i<Math.min(9,charms.length);i++){
+      const idx=(f.charmEq+i)%charms.length;
+      const c=charmById(charms[idx]);
+      const sel=i===0;
+      if(sel){ ctx.fillStyle='#2a3560'; ctx.fillRect(50,44+i*16,VW-100,14); }
+      drawText(ctx,(sel?'> ':'  ')+c.name,52,47+i*16,sel?'#ffffff':'#c9c9e0');
+      drawText(ctx,fxLabel(c),VW-160,47+i*16,'#8fe8ff');
+    }
+    if(charms.length>9) drawTextC(ctx,'...AND MORE',VW/2,196,'#667');
+    drawTextC(ctx,'A: EQUIP   B: BACK',VW/2,214,'#667');
+    return;
+  }
+  if(G.screen==='quests'){
+    panel(40,20,VW-80,VH-40);
+    drawTextC(ctx,'BOUNTIES',VW/2,28,'#ffd23f');
+    const f=G.flags;
+    let y=46;
+    if(f.bountyId!==undefined&&!f.bountyDone){
+      const b=XBOUNTIES[f.bountyId];
+      drawText(ctx,'ACTIVE: '+b.name,52,y,'#ffffff'); y+=14;
+      drawText(ctx,'PROGRESS: '+Math.min(f.bountyGot||0,b.need)+'/'+b.need+'  REWARD: '+b.reward+' COINS',52,y,'#8fe8ff'); y+=18;
+    }else if(f.bountyDone&&!f.bountyClaimed){
+      drawText(ctx,'BOUNTY COMPLETE! CLAIM AT THE BOARD.',52,y,'#ffd23f'); y+=18;
+    }
+    drawText(ctx,'COMPLETED: '+(f.bountyCount||0)+' / '+XBOUNTIES.length,52,y,'#c9c9e0'); y+=18;
+    drawText(ctx,'NEXT: '+(XBOUNTIES[f.bountyNext||0]?XBOUNTIES[f.bountyNext||0].name:'ALL DONE'),52,y,'#667'); y+=18;
+    drawTextC(ctx,'B: BACK',VW/2,214,'#667');
+    return;
+  }
+  if(G.screen==='loreview'){
+    panel(24,20,VW-48,VH-40);
+    const l=X.loreview;
+    if(l){
+      drawTextC(ctx,l.name,VW/2,30,'#8fe8ff');
+      const lines=wrapText(l.text,50);
+      for(let i=0;i<lines.length;i++) drawText(ctx,lines[i],34,50+i*11,'#eafcff');
+    }
+    drawTextC(ctx,'B: BACK',VW/2,214,'#667');
+    return;
+  }
+  origRenderPause();
+};
+function fxLabel(c){
+  const f=c.fx;
+  if(f.atk) return 'ATK +'+f.atk;
+  if(f.hp) return 'HP +'+f.hp;
+  if(f.haste) return 'HASTE +'+f.haste;
+  if(f.luck) return 'LUCK';
+  if(f.coin) return 'COINS';
+  if(f.xp) return 'XP +'+Math.round(f.xp*100)+'%';
+  if(f.regen) return 'REGEN';
+  if(f.magnet) return 'MAGNET';
+  if(f.guard) return 'WARD '+Math.round(f.guard*100)+'%';
+  return '';
+}
+
+const origRenderMapScreen=renderMapScreen;
+renderMapScreen=function(){
+  origRenderMapScreen();
+  const found=REALMS.filter((R,r)=>G.flags['map:realm'+r]).length;
+  drawTextC(ctx,'RIFT WORLDS FOUND: '+found+'/10',VW/2,250,'#c9a0ff');
+};
+
+const origRenderTitle=renderTitle;
+renderTitle=function(){
+  origRenderTitle();
+  drawTextC(ctx,'ABYSSAL EXPANSION',VW/2,52,'#c9a0ff');
+  drawTextC(ctx,X.total+' NEW THINGS',VW/2,62,'#5a6a8a');
+};
+
+const origRender=render;
+render=function(){
+  if(X.shake===0) G.shake=0;
+  origRender();
+  if(G.player&&G.def&&(G.state==='play'||G.state==='dialog'||G.state==='pause'||G.state==='shop')){
+    const theme=G.def.theme||'';
+    let dark=0, tint=null;
+    if(theme.indexOf('realm')===0){
+      const r=parseInt(theme.slice(5),10);
+      if(!isNaN(r)){ dark=REALMS[r].dark; tint=REALMS[r].tint; }
+    }
+    else if(G.map==='depths'){ dark=0.2+Math.min(0.25,(G.depthN||0)*0.004); tint='rgba(20,20,60,0.10)'; }
+    else if(G.map==='cave'){ dark=0.38; tint='rgba(10,10,30,0.08)'; }
+    else if(G.map==='shrine'){ dark=0.18; tint='rgba(40,30,80,0.06)'; }
+    if(tint){ ctx.fillStyle=tint; ctx.fillRect(0,0,VW,VH); }
+    if(dark>0) drawDarkness(dark);
+    drawVignette();
+    if(X.scan) drawScanlines();
+    drawDmgNums();
+    drawXpHud();
+  }
+  else if(G.state==='title'){
+    drawVignette();
+    if(X.scan) drawScanlines();
+  }
+};
+const lightCv=makeCanvas(VW,VH).c;
+const lg=lightCv.getContext('2d');
+function drawDarkness(alpha){
+  lg.globalCompositeOperation='source-over';
+  lg.clearRect(0,0,VW,VH);
+  lg.fillStyle='rgba(3,5,16,'+alpha+')';
+  lg.fillRect(0,0,VW,VH);
+  lg.globalCompositeOperation='destination-out';
+  const P=G.player;
+  const px=P.x-G.cam.x, py=P.y-8-G.cam.y;
+  const rad=96;
+  const grad=lg.createRadialGradient(px,py,8,px,py,rad);
+  grad.addColorStop(0,'rgba(0,0,0,0.98)');
+  grad.addColorStop(0.6,'rgba(0,0,0,0.75)');
+  grad.addColorStop(1,'rgba(0,0,0,0)');
+  lg.fillStyle=grad;
+  lg.beginPath(); lg.arc(px,py,rad,0,7); lg.fill();
+  const camx=G.cam.x, camy=G.cam.y;
+  const tx0=Math.max(0,Math.floor(camx/16)-2), tx1=Math.min(G.def.w-1,Math.floor((camx+VW)/16)+2);
+  const ty0=Math.max(0,Math.floor(camy/16)-2), ty1=Math.min(G.def.h-1,Math.floor((camy+VH)/16)+2);
+  const flick=(G.tick>>3)%2;
+  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){
+    const ch=G.grid[ty][tx];
+    if(ch==='T'||ch==='V'){
+      const sx=tx*16+8-camx, sy=ty*16+8-camy;
+      const rr=(ch==='T'?34:26)+(flick?2:0);
+      const g2=lg.createRadialGradient(sx,sy,2,sx,sy,rr);
+      g2.addColorStop(0,'rgba(0,0,0,0.85)');
+      g2.addColorStop(1,'rgba(0,0,0,0)');
+      lg.fillStyle=g2;
+      lg.beginPath(); lg.arc(sx,sy,rr,0,7); lg.fill();
+    }
+  }
+  lg.globalCompositeOperation='source-over';
+  ctx.drawImage(lightCv,0,0);
+}
+let vignetteCv=null;
+function drawVignette(){
+  if(!vignetteCv){
+    vignetteCv=makeCanvas(VW,VH).c;
+    const vg=vignetteCv.getContext('2d');
+    const g=vg.createRadialGradient(VW/2,VH/2,VH*0.45,VW/2,VH/2,VW*0.72);
+    g.addColorStop(0,'rgba(0,0,0,0)');
+    g.addColorStop(1,'rgba(0,0,0,0.42)');
+    vg.fillStyle=g; vg.fillRect(0,0,VW,VH);
+  }
+  ctx.drawImage(vignetteCv,0,0);
+}
+let scanCv=null;
+function drawScanlines(){
+  if(!scanCv){
+    scanCv=makeCanvas(VW,VH).c;
+    const sg=scanCv.getContext('2d');
+    sg.fillStyle='rgba(0,0,0,0.10)';
+    for(let y=0;y<VH;y+=3) sg.fillRect(0,y,VW,1);
+  }
+  ctx.drawImage(scanCv,0,0);
+}
+function drawDmgNums(){
+  for(const d of X.dmgNums){
+    d.y-=0.5; d.life--;
+    ctx.globalAlpha=Math.min(1,d.life/16);
+    drawTextC(ctx,d.txt,Math.round(d.x-G.cam.x),Math.round(d.y-G.cam.y),'#ffe98a');
+  }
+  ctx.globalAlpha=1;
+  X.dmgNums=X.dmgNums.filter(d=>d.life>0);
+}
+function drawXpHud(){
+  ensureExt();
+  const P=G.player;
+  ctx.fillStyle='rgba(8,10,24,0.75)';
+  ctx.fillRect(4,VH-12,84,9);
+  ctx.fillStyle='#1d2340';
+  ctx.fillRect(6,VH-10,80,5);
+  const need=xpNeed(P.lvl);
+  const frac=clamp(P.xp/need,0,1);
+  ctx.fillStyle='#8fe8ff';
+  ctx.fillRect(6,VH-10,Math.round(80*frac),5);
+  drawText(ctx,'LV '+P.lvl,92,VH-11,'#8fe8ff');
+  const eq=activeCharm();
+  if(eq) drawText(ctx,eq.name,4,VH-22,'#c9a0ff');
+}
+
+const origUpdatePlay=updatePlay;
+updatePlay=function(pr){
+  origUpdatePlay(pr);
+  const P=G.player;
+  if(!P||G.state!=='play') return;
+  const haste=charmFx('haste');
+  if(haste){
+    if(P.atkCd>0) P.atkCd-=haste;
+    if(P.arrowCd>0) P.arrowCd-=haste;
+    if(P.bombCd>0) P.bombCd-=haste;
+  }
+  const regen=charmFx('regen');
+  if(regen&&P.hp<P.maxHp&&(G.tick%regen)===0){ P.hp++; burst(P.x,P.y-10,'#7dff8a',4); }
+  const mag=charmFx('magnet');
+  if(mag){
+    for(const e of G.ents){
+      if(e.dead||(e.type!=='drop'&&e.type!=='item')) continue;
+      const dx=P.x-e.x, dy=P.y-4-e.y, d2=dx*dx+dy*dy;
+      if(d2<mag*mag&&d2>1){
+        const d=Math.sqrt(d2);
+        e.x+=dx/d*1.4; e.y+=dy/d*1.4;
+      }
+    }
+  }
+};
+
+(function villageGate(){
+  const def=MAPS.village;
+  const origBuild=def.build;
+  def.build=function(g){
+    origBuild(g);
+    g[16][29]='L'; g[16][31]='L';
+    g[17][30]='V';
+    g[18][29]='L'; g[18][31]='L';
+  };
+  def.warps.push({x:30*16,y:17*16,w:16,h:16,to:'nexus',tx:12,ty:15});
+  def.things.push(signEnt(28,18,'THE RIFT GATE. TEN BROKEN WORLDS BEYOND.'));
+  def.things.push(signEnt(32,18,'ONLY THE BRAVE. OR THE FOOLISH.'));
+})();
+
+window.__abyss={
+  X,REALMS,XCHARMS,XBOUNTIES,XLORE,speciesByRealm,realmUnlocked,activeCharm,giveCharm,charmById,
+  boardDlg,sageDlg,traderDlg,registryCount:()=>X.total
+};
+})();
+</script>
 </body>
 </html>
